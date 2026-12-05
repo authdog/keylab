@@ -1,9 +1,9 @@
-import type { CompactJWEHeaderParameters, CryptoKey, JWK } from "jose"
-import { CompactEncrypt, compactDecrypt, importJWK, importPKCS8, importSPKI } from "jose"
+import type { CompactJWEHeaderParameters, JWK } from "jose"
 import { AlgorithmMismatchError } from "../../errors/algorithm-mismatch"
 import { JsonWebTokenError } from "../../errors/jwt-error"
 import { MalformedTokenError } from "../../errors/malformed-token"
 import { JWT_NON_SUPPORTED_ALGORITHM } from "../../errors/messages"
+import { CompactEncrypt, compactDecrypt, importJWK, importPKCS8, importSPKI } from "../jose/runtime"
 import { base64UrlToBytes, base64UrlToUtf8 } from "../jwt/utils"
 
 export interface IEncryptJweOptions {
@@ -34,7 +34,7 @@ const resolveKey = async (
     key: string | JWK | Uint8Array,
     alg: string,
     isPrivate: boolean,
-): Promise<CryptoKey | Uint8Array> => {
+): Promise<unknown> => {
     if (key instanceof Uint8Array) {
         return key
     }

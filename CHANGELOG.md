@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Use `nosecrypto` for standard JWT and JWE on Node.js, Bun, browsers, and Cloudflare Workers
+- Load `node:crypto` only when a Node or Bun operation runs, and use Web Crypto in browsers and Workers
+- Keep `jose` for ML-DSA when the runtime can import an AKP key
+
 ## 0.1.41
 
 - Add ML-DSA-44, ML-DSA-65, and ML-DSA-87 key generation, signing, and verification as AKP JWKs

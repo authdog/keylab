@@ -1,7 +1,8 @@
-import { importJWK, importPKCS8, importSPKI, type JWK } from "jose"
+import type { JWK } from "jose"
+import { importJWK, importPKCS8, importSPKI } from "../jose/runtime"
 import { normalizeJwk } from "./utils"
 
-type KeyLike = CryptoKey | Uint8Array
+type KeyLike = CryptoKey | Uint8Array | object
 
 export const createLru = <V>(max: number) => {
     const map = new Map<string, V>()
@@ -30,7 +31,7 @@ export const createLru = <V>(max: number) => {
 const pemKeys = createLru<KeyLike>(32)
 const jwkKeys = new WeakMap<object, Map<string, KeyLike>>()
 
-/** Reuses a CryptoKey for the same JWK object. Callers keep that object. */
+/** Reuses an imported key for the same JWK object. Callers keep that object. */
 export const cachedImportJwk = async (jwk: object, alg: string) => {
     const bucket = jwkKeys.get(jwk) ?? new Map<string, KeyLike>()
     jwkKeys.set(jwk, bucket)
@@ -49,7 +50,7 @@ export const cachedImportPkcs8 = async (pem: string, alg: string) => {
     if (hit) {
         return hit
     }
-    pemKeys.set(id, await importPKCS8(pem, alg))
+    pemKeys.set(id, (await importPKCS8(pem, alg)) as KeyLike)
     return pemKeys.get(id) as KeyLike
 }
 
@@ -59,6 +60,6 @@ export const cachedImportSpki = async (pem: string, alg: string) => {
     if (hit) {
         return hit
     }
-    pemKeys.set(id, await importSPKI(pem, alg))
+    pemKeys.set(id, (await importSPKI(pem, alg)) as KeyLike)
     return pemKeys.get(id) as KeyLike
 }

@@ -285,7 +285,7 @@ The classes in this table extend `JsonWebTokenError` (which extends `Error`):
 | `MalformedTokenError` | 401 | Token structure is invalid |
 | `JwksEndpointError` | 502 | JWKS endpoint returned non-200. Has `statusCode` |
 
-These classes are raised for every algorithm. When one wraps an error from `jose`, the original stays on `cause`. Other claim failures (`nbf`, `iss`, `aud`) raise `JsonWebTokenError`.
+These classes are raised for every algorithm. When one wraps a JOSE error, the original stays on `cause`. Other claim failures (`nbf`, `iss`, `aud`) raise `JsonWebTokenError`.
 
 ```ts
 import { TokenExpiredError, InvalidSignatureError } from "keylab"

@@ -1,17 +1,15 @@
 import type { KeyObject } from "node:crypto"
+import type { JWTHeaderParameters, JWTPayload } from "jose"
+import { KID_BYTE_LENGTH } from "../../constants"
+import { JwtAlgorithmsEnum as Algs, JwtKeyTypes } from "../../enums"
+import { JsonWebTokenError } from "../../errors/jwt-error"
 import {
-    type CryptoKey,
     exportJWK,
     exportPKCS8,
     exportSPKI,
     generateKeyPair as generateJoseKeyPair,
-    type JWTHeaderParameters,
-    type JWTPayload,
     SignJWT,
-} from "jose"
-import { KID_BYTE_LENGTH } from "../../constants"
-import { JwtAlgorithmsEnum as Algs, JwtKeyTypes } from "../../enums"
-import { JsonWebTokenError } from "../../errors/jwt-error"
+} from "../jose/runtime"
 import { signHmacJwt } from "./hmac"
 import type { IGetKeyPair, IKeyPair } from "./interfaces"
 import { cachedImportJwk, cachedImportPkcs8 } from "./key-cache"
@@ -363,7 +361,7 @@ export const signJwtWithPrivateKey = async (
     }
 
     const joseAlg = getJoseImportAlgorithm(alg)
-    let privateKeyObj: CryptoKey | Uint8Array
+    let privateKeyObj: unknown
     if (privateKey?.kty) {
         privateKeyObj = await cachedImportJwk(privateKey, joseAlg)
     } else {
@@ -446,8 +444,8 @@ export const getKeyPair = async ({
         throw new Error(`Unsupported algorithm ${algorithmIdentifier}`)
     }
 
-    let publicKey: CryptoKey
-    let privateKey: CryptoKey
+    let publicKey: unknown
+    let privateKey: unknown
 
     try {
         ;({ publicKey, privateKey } = await generateJoseKeyPair(joseConfig.alg, joseConfig.options))

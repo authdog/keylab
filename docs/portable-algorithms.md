@@ -13,7 +13,7 @@ keylab includes a portable implementation layer for algorithms that are not univ
 | ML-DSA-65 | ML-DSA | Post-quantum signatures (FIPS 204) |
 | ML-DSA-87 | ML-DSA | Post-quantum signatures (FIPS 204) |
 
-EdDSA with Ed25519 does **not** use the portable layer — it goes through `jose` and Web Crypto directly.
+EdDSA with Ed25519 does **not** use the portable layer. It uses `nosecrypto` on Node.js, Bun, browsers, and Workers.
 
 ## When is the portable layer used?
 
@@ -100,7 +100,7 @@ const result = await checkTokenValidness(token, {
 
 When using `EdDSA` as the algorithm, keylab inspects the key's `crv` field:
 
-- `Ed25519` → standard `jose` path
+- `Ed25519` → standard path (`nosecrypto` on Node.js, Bun, browsers, and Workers)
 - `Ed448` → portable `@noble/curves` path
 
 This detection works for both signing and verification.

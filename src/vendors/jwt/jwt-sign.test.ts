@@ -12,6 +12,7 @@ const isBunRuntime = typeof (globalThis as { Bun?: unknown }).Bun !== "undefined
 afterEach(() => {
     vi.resetModules()
     vi.unmock("jose")
+    vi.unmock("nosecrypto")
     vi.unmock("crypto")
 })
 
@@ -652,13 +653,13 @@ it("throws on unsupported key generation algorithm", async () => {
     ).rejects.toThrow("Unsupported algorithm unsupported")
 })
 
-it("rethrows jose key generation errors when node fallback cannot recover", async () => {
-    vi.doMock("jose", async () => {
-        const actual = await vi.importActual<typeof import("jose")>("jose")
+it("rethrows key generation errors when the node fallback cannot recover", async () => {
+    vi.doMock("nosecrypto", async () => {
+        const actual = await vi.importActual<typeof import("nosecrypto")>("nosecrypto")
         return {
             ...actual,
             generateKeyPair: vi.fn(async () => {
-                throw new Error("mock jose failure")
+                throw new Error("mock nosecrypto failure")
             }),
         }
     })
@@ -683,14 +684,14 @@ it("rethrows jose key generation errors when node fallback cannot recover", asyn
     ).rejects.toThrow("mock node fallback failure")
 })
 
-it("falls back to node crypto when jose key generation fails", async () => {
+it("falls back to node crypto when key generation fails", async () => {
     vi.doUnmock("crypto")
-    vi.doMock("jose", async () => {
-        const actual = await vi.importActual<typeof import("jose")>("jose")
+    vi.doMock("nosecrypto", async () => {
+        const actual = await vi.importActual<typeof import("nosecrypto")>("nosecrypto")
         return {
             ...actual,
             generateKeyPair: vi.fn(async () => {
-                throw new Error("mock jose failure")
+                throw new Error("mock nosecrypto failure")
             }),
         }
     })

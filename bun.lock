@@ -7,6 +7,7 @@
         "@noble/curves": "^2.0.1",
         "@noble/post-quantum": "^0.7.1",
         "jose": "6.2.3",
+        "nosecrypto": "0.0.2",
       },
       "devDependencies": {
         "@biomejs/biome": "^2.4.10",
@@ -366,6 +367,8 @@
     "ms": ["ms@2.1.3", "", {}, "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA=="],
 
     "nanoid": ["nanoid@3.3.16", "", { "bin": { "nanoid": "bin/nanoid.cjs" } }, "sha512-bzlKTyNJ7+LdGIIwy8ijFpIqEQIvafahV7eYykJ8Cvh42EdJeODoJ6gUJXpQJvej1BddH8OqTXZNE/KfbWAu8Q=="],
+
+    "nosecrypto": ["nosecrypto@0.0.2", "", {}, "sha512-NiybB9Z2HtzV4+CpL2EhnoLKOANjkZfZVj1w1706sdxsMDToLcLreLkuc0gTHY0yHJwLW5Rxe/6iyk1zuLf8gQ=="],
 
     "npm-run-path": ["npm-run-path@5.3.0", "", { "dependencies": { "path-key": "^4.0.0" } }, "sha512-ppwTtiJZq0O/ai0z7yfudtBpWIoxM8yE6nHi1X47eFR2EWORqfbu6CnPlNsjeN683eT0qG6H/Pyf9fCcvjnnnQ=="],
 

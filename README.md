@@ -20,7 +20,7 @@
 
 keylab signs and verifies JSON Web Tokens, and encrypts or decrypts JWE compact serialization. A call takes claims, an algorithm, and a PEM string, a JWK, or a shared secret. Verification takes that token plus a secret, an in-memory public key, or a JWKS URI. The same package loads in Node.js, Cloudflare Workers, browsers, and Bun.
 
-Standard algorithms go through `jose`. `ES256K`, `Ed448`, and `X448` use a portable implementation when the runtime cannot import the curve. `ML-DSA-44`, `ML-DSA-65`, and `ML-DSA-87` sign and verify as JWK (`kty` `AKP`) only. Prefer JWK for cross-runtime use. PEM for `ES256K`, `Ed448`, and `X448` still needs Node.js.
+Standard algorithms go through `nosecrypto` on Node.js, Bun, browsers, and Cloudflare Workers. Node and Bun keep a `KeyObject`. Browsers and Workers use Web Crypto, including a Worker with Node.js compatibility enabled. Loading the package does not load `node:crypto`. `ES256K`, `Ed448`, and `X448` use a portable implementation when the runtime cannot import the curve. `ML-DSA-44`, `ML-DSA-65`, and `ML-DSA-87` sign and verify as JWK (`kty` `AKP`) only. Prefer JWK for cross-runtime use. PEM for `ES256K`, `Ed448`, and `X448` still needs Node.js.
 
 ## Install
 
@@ -92,7 +92,7 @@ Claim checks run only after the signature verifies. Every algorithm then checks 
 
 `createJwtMiddleware` responds 403 when `requiredScopes` are missing and 401 for any other failure, unless `onError` is set. `createJwtHandler` returns `{ success, auth?, error? }` and does not write a response.
 
-Rejected verification raises `TokenExpiredError` (401), `InvalidSignatureError` (401), `AlgorithmMismatchError` (401), `MalformedTokenError` (401), `InsufficientScopeError` (403), or `JwksEndpointError` (502). Other claim failures (`nbf`, `iss`, `aud`) raise `JsonWebTokenError`. When one of these wraps an error from `jose`, the original stays on `cause`.
+Rejected verification raises `TokenExpiredError` (401), `InvalidSignatureError` (401), `AlgorithmMismatchError` (401), `MalformedTokenError` (401), `InsufficientScopeError` (403), or `JwksEndpointError` (502). Other claim failures (`nbf`, `iss`, `aud`) raise `JsonWebTokenError`. When one of these wraps a JOSE error, the original stays on `cause`.
 
 `verifySsl` is deprecated and has no effect: `fetch` cannot turn off TLS verification portably.
 

@@ -1,15 +1,9 @@
-import {
-    createLocalJWKSet,
-    importJWK,
-    type JWK,
-    type JWTHeaderParameters,
-    type JWTPayload,
-    jwtVerify,
-} from "jose"
+import type { JWK, JWTHeaderParameters, JWTPayload } from "jose"
 import { JwtAlgorithmsEnum as Algs } from "../../enums"
 import { AlgorithmMismatchError } from "../../errors/algorithm-mismatch"
 import { MalformedTokenError } from "../../errors/malformed-token"
 import { INVALID_PUBLIC_KEY_FORMAT, JWK_NO_APPLICABLE_KEY } from "../../errors/messages"
+import { createLocalJWKSet, importJWK, jwtVerify } from "../jose/runtime"
 import {
     assertClaims,
     assertCriticalHeader,
@@ -233,7 +227,7 @@ const verifySignature = async (
 
             const keyLike = await pemToJwk(publicKey, tokenAlg)
             if (isEmptyCrit(header)) {
-                return verifyEmptyCritCompact(token, [keyLike as CryptoKey])
+                return verifyEmptyCritCompact(token, [keyLike as object])
             }
             return (await jwtVerify(token, keyLike, {
                 clockTolerance: opts?.clockTolerance,
@@ -297,7 +291,7 @@ const verifySignature = async (
         !isEmptyCrit(header)
     ) {
         const key = await cachedImportJwk(originalKey, tokenAlg)
-        return (await jwtVerify(token, key as CryptoKey, {
+        return (await jwtVerify(token, key, {
             clockTolerance: opts?.clockTolerance,
         })) as any
     }
@@ -306,7 +300,7 @@ const verifySignature = async (
         const imported = await Promise.all(
             joseCandidates.map((jwk) => importJWK(jwk as JWK, tokenAlg)),
         )
-        return verifyEmptyCritCompact(token, imported as CryptoKey[])
+        return verifyEmptyCritCompact(token, imported as object[])
     }
 
     return (await jwtVerify(

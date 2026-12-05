@@ -9,7 +9,7 @@
 
 ## Standard algorithms
 
-For standard JOSE flows, `keylab` relies on modern `jose` behavior and Web Crypto friendly imports. That keeps the package usable in runtimes where Node-only crypto modules are not available at module load time.
+Standard JOSE flows use `nosecrypto`. On Node.js and Bun that is `node:crypto` and a `KeyObject`, loaded when the operation runs, so importing keylab does not pull in Node-only crypto. Browsers and Cloudflare Workers use the same package through Web Crypto. A Worker with Node.js compatibility enabled stays on Web Crypto too. `jose` remains for ML-DSA when the runtime can import an AKP key.
 
 Common supported signing algorithms include:
 

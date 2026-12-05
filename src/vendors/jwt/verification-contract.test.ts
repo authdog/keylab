@@ -1,4 +1,3 @@
-import { errors } from "jose"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { JwtAlgorithmsEnum as Algs } from "../../enums"
 import {
@@ -151,14 +150,14 @@ it("raises MalformedTokenError for structurally invalid tokens", async () => {
     ).rejects.toBeInstanceOf(MalformedTokenError)
 })
 
-it("keeps the jose error on cause", async () => {
+it("keeps the signature error on cause", async () => {
     const { sign } = await keysFor(Algs.RS256)
     const other = await keysFor(Algs.RS256)
     const error = await checkTokenValidness(await sign({ exp: now() + 60 }), {
         adhoc: other.adhoc,
     }).catch((e) => e)
 
-    expect(error.cause).toBeInstanceOf(errors.JWSSignatureVerificationFailed)
+    expect(error.cause).toMatchObject({ code: "ERR_JWS_SIGNATURE_VERIFICATION_FAILED" })
 })
 
 describe("HS256", () => {

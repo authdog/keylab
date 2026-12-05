@@ -131,4 +131,4 @@ try {
 | Cross-runtime | Node.js only | Node.js, Bun, Deno, Workers, browsers |
 | Middleware | Requires `express-jwt` | Built-in `createJwtMiddleware` |
 | Token expiry utils | Not included | `isTokenExpired`, `getTimeToExpiry` |
-| Dependencies | 0 | 3 (`jose`, `@noble/curves`, `@noble/post-quantum`) |
+| Dependencies | 0 | 4 (`jose`, `nosecrypto`, `@noble/curves`, `@noble/post-quantum`) |
