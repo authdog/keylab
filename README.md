@@ -133,6 +133,11 @@ bun run build
 | `bun run format` | Biome format |
 | `bun run typecheck` | `tsc --noEmit` |
 | `bun run build` | Browser ESM, CJS, and declaration files in `dist/` |
+| `bun run benchmark` | Sign and verify compared with `jose`, `jsonwebtoken`, and `fast-jwt` |
+
+## Benchmark
+
+`bun run benchmark` times HS256, RS256, and ES256 sign and verify. An optional argument is the measurement window in milliseconds (`bun run benchmark 400`). Each library is called the way its own documentation says to reuse a key: keylab takes a secret or JWK on every call, `jose` uses a CryptoKey prepared once, `jsonwebtoken` takes a secret or PEM string, and `fast-jwt` uses a signer and verifier created once. keylab is loaded from `src/`. The run is single-threaded, and the numbers depend on the machine.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately. See [SECURITY.md](SECURITY.md).
 

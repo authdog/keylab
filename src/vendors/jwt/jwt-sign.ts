@@ -5,8 +5,6 @@ import {
     exportPKCS8,
     exportSPKI,
     generateKeyPair as generateJoseKeyPair,
-    importJWK,
-    importPKCS8,
     type JWTHeaderParameters,
     type JWTPayload,
     SignJWT,
@@ -14,7 +12,9 @@ import {
 import { KID_BYTE_LENGTH } from "../../constants"
 import { JwtAlgorithmsEnum as Algs, JwtKeyTypes } from "../../enums"
 import { JsonWebTokenError } from "../../errors/jwt-error"
+import { signHmacJwt } from "./hmac"
 import type { IGetKeyPair, IKeyPair } from "./interfaces"
+import { cachedImportJwk, cachedImportPkcs8 } from "./key-cache"
 import {
     createPortableKeyPair,
     isPortableAlgorithm,
@@ -22,13 +22,7 @@ import {
     signPortableJwt,
 } from "./portable-algorithms"
 import { createMlDsaKeyPair, isMlDsaAlgorithm, signMlDsaJwt } from "./portable-ml-dsa"
-import {
-    bytesToBase64Url,
-    bytesToHex,
-    getRandomBytes,
-    normalizeJwk,
-    strToUint8Array,
-} from "./utils"
+import { bytesToBase64Url, bytesToHex, getRandomBytes, strToUint8Array } from "./utils"
 
 interface ISignJwtOpts {
     kid?: string
@@ -342,6 +336,14 @@ export const signJwtWithPrivateKey = async (
         protectedHeaders.kid = headerKid
     }
 
+    if (
+        (alg === Algs.HS256 || alg === Algs.HS384 || alg === Algs.HS512) &&
+        typeof privateKey === "string" &&
+        !privateKey.includes("-----BEGIN")
+    ) {
+        return signHmacJwt(payload, alg, privateKey, protectedHeaders)
+    }
+
     if (isMlDsaAlgorithm(alg)) {
         return signMlDsaJwt({
             payload,
@@ -360,12 +362,13 @@ export const signJwtWithPrivateKey = async (
         })
     }
 
+    const joseAlg = getJoseImportAlgorithm(alg)
     let privateKeyObj: CryptoKey | Uint8Array
     if (privateKey?.kty) {
-        privateKeyObj = await importJWK(normalizeJwk(privateKey), getJoseImportAlgorithm(alg))
+        privateKeyObj = await cachedImportJwk(privateKey, joseAlg)
     } else {
         try {
-            privateKeyObj = await importPKCS8(privateKey, getJoseImportAlgorithm(alg))
+            privateKeyObj = await cachedImportPkcs8(privateKey, joseAlg)
         } catch (error) {
             if ([Algs.HS256, Algs.HS384, Algs.HS512].includes(alg)) {
                 privateKeyObj = strToUint8Array(privateKey)

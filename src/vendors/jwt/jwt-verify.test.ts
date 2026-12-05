@@ -42,10 +42,17 @@ it("extract properly algorithm from token", async () => {
     expect(getAlgorithmJwt(DUMMY_HS256_TOKEN)).toEqual(Algs.HS256)
 })
 
-it("throws on jwt header missing alg field", () => {
+it("throws on jwt header missing alg field", async () => {
     const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url")
     const noAlgToken = `${encode({ typ: "JWT" })}.${encode({ sub: "123" })}.sig`
     expect(() => getAlgorithmJwt(noAlgToken)).toThrow(c.JWT_MALFORMED_HEADERS)
+    await expect(checkTokenValidness(noAlgToken, { secret: "secret" })).rejects.toThrow(
+        c.JWT_MALFORMED_HEADERS,
+    )
+    const nullHeader = `${encode(null)}.${encode({ sub: "123" })}.sig`
+    await expect(checkTokenValidness(nullHeader, { secret: "secret" })).rejects.toThrow(
+        c.JWT_MALFORMED_HEADERS,
+    )
 })
 
 it("should throw an exception if token is malformed", async () => {
@@ -154,6 +161,13 @@ it("verifies HS token through checkTokenValidness", async () => {
             secret: "secret",
         }),
     ).resolves.toBeTruthy()
+})
+
+it("returns false for a shared-secret token whose payload is not JSON", async () => {
+    const header = Buffer.from(JSON.stringify({ alg: "HS256" })).toString("base64url")
+    await expect(checkTokenValidness(`${header}.%%%.sig`, { secret: "secret" })).resolves.toBe(
+        false,
+    )
 })
 
 it("verifies token audience", async () => {

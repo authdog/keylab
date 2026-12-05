@@ -1,7 +1,6 @@
 import {
     createLocalJWKSet,
     importJWK,
-    importSPKI,
     type JWK,
     type JWTHeaderParameters,
     type JWTPayload,
@@ -19,6 +18,7 @@ import {
 } from "../jwt/claims"
 import { verifyEmptyCritCompact } from "../jwt/empty-crit"
 import type { IJwkPrivateKey } from "../jwt/interfaces"
+import { cachedImportJwk, cachedImportSpki } from "../jwt/key-cache"
 import { needsPortableEdDsa, verifyPortableJwt } from "../jwt/portable-algorithms"
 import { isMlDsaAlgorithm, verifyMlDsaJwt } from "../jwt/portable-ml-dsa"
 import { base64UrlToUtf8, normalizeCurveName, normalizeJwk } from "../jwt/utils"
@@ -289,6 +289,19 @@ const verifySignature = async (
         throw new Error(JWK_NO_APPLICABLE_KEY)
     }
 
+    const originalKey = singleReusableKey(publicKey, opts?.adhoc)
+    if (
+        originalKey &&
+        joseCandidates.length === 1 &&
+        kidCompatible(header.kid, originalKey.kid) &&
+        !isEmptyCrit(header)
+    ) {
+        const key = await cachedImportJwk(originalKey, tokenAlg)
+        return (await jwtVerify(token, key as CryptoKey, {
+            clockTolerance: opts?.clockTolerance,
+        })) as any
+    }
+
     if (isEmptyCrit(header)) {
         const imported = await Promise.all(
             joseCandidates.map((jwk) => importJWK(jwk as JWK, tokenAlg)),
@@ -313,6 +326,22 @@ const verifySignature = async (
  * @param algorithm
  * @returns
  */
+const kidCompatible = (headerKid?: string, keyKid?: string) =>
+    headerKid === undefined || keyKid === undefined || headerKid === keyKid
+
+const singleReusableKey = (
+    publicKey: string | JWK | null,
+    adhoc?: readonly { kid?: string }[],
+): ({ kid?: string } & object) | undefined => {
+    if (adhoc?.length === 1) {
+        return adhoc[0]
+    }
+    if (publicKey && typeof publicKey === "object") {
+        return publicKey
+    }
+    return undefined
+}
+
 export const pemToJwk = async (pemString: string, algorithm: string) => {
-    return await importSPKI(pemString, algorithm === "Ed25519" ? "EdDSA" : algorithm)
+    return await cachedImportSpki(pemString, algorithm === "Ed25519" ? "EdDSA" : algorithm)
 }

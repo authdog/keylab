@@ -34,6 +34,7 @@
         "build:js": "bun build src/index.ts --outdir dist --target browser --format esm --packages external --minify --define 'process.env.NODE_ENV=\"production\"' && bun build src/index.ts --outfile dist/index.cjs --target browser --format cjs --packages external --minify --define 'process.env.NODE_ENV=\"production\"'",
         "build:types": "tsc -p tsconfig.build.json",
         "build": "bun run lib:build:clean && bun run build:js && bun run build:types",
+        "benchmark": "bun scripts/benchmark.ts",
         "build:optimize": "bun scripts/optimize-build.ts",
         "lib:publish": "bun run build && bun publish",
         "version": "bun run build"
@@ -62,7 +63,9 @@
         "@biomejs/biome": "^2.4.10",
         "@types/node": "^26.1.0",
         "@vitest/coverage-v8": "^1.6.0",
+        "fast-jwt": "^6.3.7",
         "happy-dom": "14",
+        "jsonwebtoken": "^9.0.3",
         "terser": "^5.43.1",
         "typescript": "^7.0.2",
         "vitest": "^1.6.0",

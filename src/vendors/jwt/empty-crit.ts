@@ -1,6 +1,7 @@
 import type { JWTPayload } from "jose"
 import { InvalidSignatureError } from "../../errors/invalid-signature"
 import { assertClaims } from "./claims"
+import { verifyHmac } from "./hmac"
 import { parseJwtParts } from "./utils"
 
 /**
@@ -53,18 +54,11 @@ export const verifyEmptyCritCompact = async (token: string, keys: CryptoKey[]) =
 
 export const verifyHsEmptyCrit = async (token: string, secret: string, clockTolerance: number) => {
     const parts = parseJwtParts(token)
-    const key = await crypto.subtle.importKey(
-        "raw",
-        new TextEncoder().encode(secret),
-        { name: "HMAC", hash: `SHA-${parts.protectedHeader.alg.slice(-3)}` },
-        false,
-        ["verify"],
-    )
-    const ok = await crypto.subtle.verify(
-        "HMAC",
-        key,
+    const ok = await verifyHmac(
+        secret,
+        String(parts.protectedHeader.alg),
+        parts.signingInput,
         parts.signature,
-        new TextEncoder().encode(parts.signingInput),
     )
     if (!ok || !parts.payload.exp) {
         return null

@@ -4,7 +4,7 @@ import * as c from "../../constants"
 import { JwtAlgorithmsEnum as Algs, JwtParts } from "../../enums"
 import type { IKeyPair } from "./interfaces"
 import { getKeyPair, signJwtWithPrivateKey } from "./jwt-sign"
-import { parseJwt } from "./jwt-verify"
+import { checkTokenValidness, parseJwt } from "./jwt-verify"
 import { strToUint8Array, uint8ArrayToStr } from "./utils"
 
 const isBunRuntime = typeof (globalThis as { Bun?: unknown }).Bun !== "undefined"
@@ -38,6 +38,16 @@ it("jwt sign with payload fields - HS384", async () => {
     expect(token).toBeTruthy()
     const { alg } = parseJwt(token, JwtParts?.HEADER)
     expect(alg).toEqual(Algs.HS384)
+})
+
+it("signs a shared secret that looks like a PEM header", async () => {
+    const secret = "-----BEGIN not-a-key"
+    const token = await signJwtWithPrivateKey(
+        { exp: Math.floor(Date.now() / 1000) + 60 },
+        Algs.HS256,
+        secret,
+    )
+    await expect(checkTokenValidness(token, { secret })).resolves.toBe(true)
 })
 
 it("jwt sign with payload fields - HS512", async () => {
