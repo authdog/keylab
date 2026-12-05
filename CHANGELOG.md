@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.43
+
 - Use `nosecrypto` for standard JWT and JWE on Node.js, Bun, browsers, and Cloudflare Workers
 - Load `node:crypto` only when a Node or Bun operation runs, and use Web Crypto in browsers and Workers
 - Keep `jose` for ML-DSA when the runtime can import an AKP key
