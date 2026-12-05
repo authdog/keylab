@@ -14,7 +14,8 @@
   <a href="#install">Install</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#usage">Usage</a> ·
-  <a href="#build-from-source">Build from source</a>
+  <a href="#build-from-source">Build from source</a> ·
+  <a href="#benchmark">Benchmark</a>
 </p>
 
 keylab signs and verifies JSON Web Tokens, and encrypts or decrypts JWE compact serialization. A call takes claims, an algorithm, and a PEM string, a JWK, or a shared secret. Verification takes that token plus a secret, an in-memory public key, or a JWKS URI. The same package loads in Node.js, Cloudflare Workers, browsers, and Bun.
@@ -138,6 +139,17 @@ bun run build
 ## Benchmark
 
 `bun run benchmark` times HS256, RS256, and ES256 sign and verify. An optional argument is the measurement window in milliseconds (`bun run benchmark 400`). Each library is called the way its own documentation says to reuse a key: keylab takes a secret or JWK on every call, `jose` uses a CryptoKey prepared once, `jsonwebtoken` takes a secret or PEM string, and `fast-jwt` uses a signer and verifier created once. keylab is loaded from `src/`. The run is single-threaded, and the numbers depend on the machine.
+
+Mean time per call on darwin arm64, Bun 1.2.11, 400 ms window. Lower is faster.
+
+| Operation | keylab | jose | jsonwebtoken | fast-jwt |
+| --- | ---: | ---: | ---: | ---: |
+| HS256 sign | 0.0026 ms | 0.0149 ms | 0.0040 ms | 0.0014 ms |
+| HS256 verify | 0.0059 ms | 0.0140 ms | 0.0058 ms | 0.0017 ms |
+| RS256 sign | 0.386 ms | 0.401 ms | 0.570 ms | 0.360 ms |
+| RS256 verify | 0.0291 ms | 0.0217 ms | 0.0167 ms | 0.0108 ms |
+| ES256 sign | 0.0277 ms | 0.0267 ms | 0.0236 ms | 0.0131 ms |
+| ES256 verify | 0.0515 ms | 0.0501 ms | 0.0330 ms | 0.0289 ms |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately. See [SECURITY.md](SECURITY.md).
 
