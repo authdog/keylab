@@ -17,6 +17,18 @@ export interface IJwtHandlerResult {
     error?: Error
 }
 
+const verificationCredentials = (options: IMiddlewareOptions) => ({
+    secret: options.secret,
+    jwksUri: options.jwksUri,
+    adhoc: options.adhoc,
+    requiredScopes: options.requiredScopes,
+    requiredIssuer: options.requiredIssuer,
+    requiredAudiences: options.requiredAudiences,
+    clockTolerance: options.clockTolerance,
+    publicKey: options.publicKey,
+    jwksCache: options.jwksCache,
+})
+
 const headersToRecord = (headers: any): Record<string, string> => {
     if (headers instanceof Headers) {
         const record: Record<string, string> = {}
@@ -41,14 +53,7 @@ export const createJwtMiddleware = (options: IMiddlewareOptions) => {
 
             const token = extractBearerTokenFromHeaders(headers)
 
-            const result = await checkTokenValidness(token, {
-                secret: options.secret,
-                jwksUri: options.jwksUri,
-                adhoc: options.adhoc,
-                requiredScopes: options.requiredScopes,
-                publicKey: options.publicKey,
-                jwksCache: options.jwksCache,
-            })
+            const result = await checkTokenValidness(token, verificationCredentials(options))
 
             req.auth = result
             next()
@@ -79,14 +84,7 @@ export const createJwtHandler = (options: IMiddlewareOptions) => {
 
             const token = extractBearerTokenFromHeaders(headers)
 
-            const result = await checkTokenValidness(token, {
-                secret: options.secret,
-                jwksUri: options.jwksUri,
-                adhoc: options.adhoc,
-                requiredScopes: options.requiredScopes,
-                publicKey: options.publicKey,
-                jwksCache: options.jwksCache,
-            })
+            const result = await checkTokenValidness(token, verificationCredentials(options))
 
             return { success: true, auth: result }
         } catch (error) {

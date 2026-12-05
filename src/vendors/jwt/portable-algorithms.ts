@@ -2,7 +2,7 @@ import { ed448, x448 } from "@noble/curves/ed448.js"
 import { secp256k1 } from "@noble/curves/secp256k1.js"
 import type { JWK } from "jose"
 import { KID_BYTE_LENGTH } from "../../constants"
-import { JwtAlgorithmsEnum as Algs, JwtKeyTypes } from "../../enums"
+import { JwtAlgorithmsEnum as Algs } from "../../enums"
 import { InvalidSignatureError } from "../../errors/invalid-signature"
 import {
     base64UrlToBytes,
@@ -216,12 +216,13 @@ const resolvePortableJwk = async (key: PortableKey, isPrivate: boolean) => {
 
 const buildPortableHeader = (alg: Algs, key: any, protectedHeaders: any) => {
     const curve = curveFromJwkForAlg(alg, key)
-    return {
+    const header = {
         ...protectedHeaders,
         alg: curve === "ES256K" ? Algs.ES256K : Algs.EdDSA,
-        ...(curve === "ES256K" ? {} : { typ: "JWT" }),
-        type: protectedHeaders?.type || JwtKeyTypes.JWT,
+        typ: "JWT",
     }
+    delete header.type
+    return header
 }
 
 const matchesHeader = (jwk: any, protectedHeader: any) => {

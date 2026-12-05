@@ -8,10 +8,12 @@ import {
     importJWK,
     importPKCS8,
     type JWTHeaderParameters,
+    type JWTPayload,
     SignJWT,
 } from "jose"
 import { KID_BYTE_LENGTH } from "../../constants"
 import { JwtAlgorithmsEnum as Algs, JwtKeyTypes } from "../../enums"
+import { JsonWebTokenError } from "../../errors/jwt-error"
 import type { IGetKeyPair, IKeyPair } from "./interfaces"
 import {
     createPortableKeyPair,
@@ -327,18 +329,22 @@ export const signJwtWithPrivateKey = async (
     opts: ISignJwtOpts = {},
     altOpts: { keyId?: string } = {},
 ) => {
-    const protectedHeaders: JWTHeaderParameters = {
-        alg: normalizedJwtAlg(alg),
-        type: JwtKeyTypes?.JWT,
+    if (opts.kid !== undefined && altOpts.keyId !== undefined && opts.kid !== altOpts.keyId) {
+        throw new JsonWebTokenError("kid and keyId disagree")
     }
 
-    if (altOpts?.keyId) {
-        protectedHeaders.kid = altOpts.keyId
+    const protectedHeaders: JWTHeaderParameters = {
+        alg: normalizedJwtAlg(alg),
+        typ: "JWT",
+    }
+    const headerKid = opts.kid ?? altOpts.keyId
+    if (headerKid !== undefined) {
+        protectedHeaders.kid = headerKid
     }
 
     if (isMlDsaAlgorithm(alg)) {
         return signMlDsaJwt({
-            payload: { ...payload, ...opts },
+            payload,
             alg,
             privateKey,
             protectedHeaders,
@@ -347,7 +353,7 @@ export const signJwtWithPrivateKey = async (
 
     if (isPortableAlgorithm(alg) || (await needsPortableEdDsa(alg, privateKey))) {
         return signPortableJwt({
-            payload: { ...payload, ...opts },
+            payload,
             alg,
             privateKey,
             protectedHeaders,
@@ -369,7 +375,7 @@ export const signJwtWithPrivateKey = async (
         }
     }
 
-    return await new SignJWT({ ...payload, ...opts })
+    return await new SignJWT(payload as JWTPayload)
         .setProtectedHeader(protectedHeaders)
         .sign(privateKeyObj)
 }

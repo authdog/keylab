@@ -26,6 +26,8 @@ it("creates custom error instances with expected metadata", () => {
 
     expect(environmentError.name).toEqual("EnvironmentError")
     expect(environmentError.code).toEqual(500)
+    expect(unauthorizedError).not.toBeInstanceOf(JsonWebTokenError)
+    expect(environmentError).not.toBeInstanceOf(JsonWebTokenError)
 })
 
 it("throws exported helpers with default fallback messages", () => {
@@ -92,6 +94,7 @@ it("creates JwksEndpointError with statusCode and code 502", () => {
     const error = new JwksEndpointError("JWKS fetch failed", 503)
 
     expect(error).toBeInstanceOf(JwksEndpointError)
+    expect(error).toBeInstanceOf(JsonWebTokenError)
     expect(error).toBeInstanceOf(Error)
     expect(error.name).toEqual("JwksEndpointError")
     expect(error.code).toEqual(502)

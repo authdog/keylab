@@ -1,5 +1,6 @@
 import {
     createLocalJWKSet,
+    importJWK,
     importSPKI,
     type JWK,
     type JWTHeaderParameters,
@@ -10,7 +11,13 @@ import { JwtAlgorithmsEnum as Algs } from "../../enums"
 import { AlgorithmMismatchError } from "../../errors/algorithm-mismatch"
 import { MalformedTokenError } from "../../errors/malformed-token"
 import { INVALID_PUBLIC_KEY_FORMAT, JWK_NO_APPLICABLE_KEY } from "../../errors/messages"
-import { assertClaims } from "../jwt/claims"
+import {
+    assertClaims,
+    assertCriticalHeader,
+    isEmptyCrit,
+    normalizeClockTolerance,
+} from "../jwt/claims"
+import { verifyEmptyCritCompact } from "../jwt/empty-crit"
 import type { IJwkPrivateKey } from "../jwt/interfaces"
 import { needsPortableEdDsa, verifyPortableJwt } from "../jwt/portable-algorithms"
 import { isMlDsaAlgorithm, verifyMlDsaJwt } from "../jwt/portable-ml-dsa"
@@ -34,24 +41,34 @@ export interface IRSAKeyStore {
  * @returns public key (without private fields)
  * will remove private fields from jwk, in order to make sure a jwk is exposable publicly
  */
-export const makePublicKey = (privateKey: IJwkPrivateKey) => {
-    const publicKey = {
-        kty: privateKey.kty,
-        kid: privateKey.kid,
-        use: privateKey.use,
-        alg: privateKey.alg,
-        x5c: privateKey.x5c,
-        x5t: privateKey.x5t,
-        x5u: privateKey.x5u,
-        key_ops: privateKey.key_ops,
-        n: privateKey.n,
-        e: privateKey.e,
-        key_id: privateKey.key_id,
-    }
+const PUBLIC_FIELDS = [
+    "kty",
+    "kid",
+    "use",
+    "alg",
+    "key_ops",
+    "key_id",
+    "x5c",
+    "x5t",
+    "x5tS256",
+    "x5u",
+] as const
 
-    for (const key of Object.keys(publicKey) as Array<keyof typeof publicKey>) {
-        if (publicKey[key] === undefined) {
-            delete publicKey[key]
+const PUBLIC_FIELDS_BY_TYPE: Record<string, (keyof IJwkPrivateKey)[]> = {
+    RSA: ["n", "e"],
+    EC: ["crv", "x", "y"],
+    OKP: ["crv", "x"],
+    AKP: ["pub"],
+}
+
+export const makePublicKey = (privateKey: IJwkPrivateKey) => {
+    const publicKey: Record<string, unknown> = {}
+    const fields = [...PUBLIC_FIELDS, ...(PUBLIC_FIELDS_BY_TYPE[privateKey.kty] ?? [])]
+
+    for (const field of fields) {
+        const value = privateKey[field]
+        if (value !== undefined) {
+            publicKey[field] = value
         }
     }
 
@@ -63,7 +80,7 @@ export interface ITokenExtractedWithPubKey {
     protectedHeader: JWTHeaderParameters
 }
 
-const readHeader = (token: string): { alg: string; kid?: string } => {
+const readHeader = (token: string): { alg: string; kid?: string; crit?: unknown } => {
     const [headerPart] = token.split(".")
     let header: unknown
     try {
@@ -74,7 +91,8 @@ const readHeader = (token: string): { alg: string; kid?: string } => {
     if (!header || typeof header !== "object" || typeof (header as any).alg !== "string") {
         throw new MalformedTokenError()
     }
-    return header as { alg: string; kid?: string }
+    assertCriticalHeader(header as Record<string, unknown>)
+    return header as { alg: string; kid?: string; crit?: unknown }
 }
 
 // Ed25519 and Ed448 keys are commonly published with the generic EdDSA label.
@@ -156,9 +174,10 @@ export const verifyTokenWithPublicKey = async (
     publicKey: string | JWK | null,
     opts?: IVerifyRSATokenCredentials,
 ): Promise<ITokenExtractedWithPubKey> => {
+    const clockTolerance = normalizeClockTolerance(opts?.clockTolerance)
     try {
-        const result = await verifySignature(token, publicKey, opts)
-        assertClaims(result.payload as Record<string, unknown>, opts)
+        const result = await verifySignature(token, publicKey, { ...opts, clockTolerance })
+        assertClaims(result.payload as Record<string, unknown>, { ...opts, clockTolerance })
         return result
     } catch (error) {
         throw toVerificationError(error)
@@ -213,9 +232,11 @@ const verifySignature = async (
             }
 
             const keyLike = await pemToJwk(publicKey, tokenAlg)
+            if (isEmptyCrit(header)) {
+                return verifyEmptyCritCompact(token, [keyLike as CryptoKey])
+            }
             return (await jwtVerify(token, keyLike, {
-                issuer: opts?.requiredIssuer,
-                audience: opts?.requiredAudiences,
+                clockTolerance: opts?.clockTolerance,
             })) as any
         }
 
@@ -268,14 +289,20 @@ const verifySignature = async (
         throw new Error(JWK_NO_APPLICABLE_KEY)
     }
 
+    if (isEmptyCrit(header)) {
+        const imported = await Promise.all(
+            joseCandidates.map((jwk) => importJWK(jwk as JWK, tokenAlg)),
+        )
+        return verifyEmptyCritCompact(token, imported as CryptoKey[])
+    }
+
     return (await jwtVerify(
         token,
         createLocalJWKSet({
             keys: joseCandidates as JWK[],
         }),
         {
-            issuer: opts?.requiredIssuer,
-            audience: opts?.requiredAudiences,
+            clockTolerance: opts?.clockTolerance,
         },
     )) as any
 }

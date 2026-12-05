@@ -1,6 +1,7 @@
 import { msg } from "../../errors"
 import { InsufficientScopeError } from "../../errors/insufficient-scope"
 import { JsonWebTokenError } from "../../errors/jwt-error"
+import { MalformedTokenError } from "../../errors/malformed-token"
 import { TOKEN_EXPIRED } from "../../errors/messages"
 import { TokenExpiredError } from "../../errors/token-expired"
 
@@ -8,6 +9,44 @@ export interface IRequiredClaims {
     requiredIssuer?: string
     requiredAudiences?: string[]
     requiredScopes?: string[]
+    /** Whole seconds of skew allowed for `exp` and `nbf`. Default 0. */
+    clockTolerance?: number
+}
+
+/**
+ * Whole seconds, zero or greater. `-0` counts as zero.
+ * Throws before any timestamp comparison when the value is unusable.
+ */
+export const normalizeClockTolerance = (value: number | undefined): number => {
+    if (value === undefined) {
+        return 0
+    }
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+        throw new JsonWebTokenError("clockTolerance must be a whole number of seconds")
+    }
+    return value
+}
+
+/** An empty `crit` list is not a rejection. A non-empty list is. */
+export const isEmptyCrit = (header: { crit?: unknown }) =>
+    Array.isArray(header.crit) && header.crit.length === 0
+
+/**
+ * Rejects a critical-extension list the library does not implement.
+ * An absent parameter and an empty list are accepted. The library implements none.
+ */
+export const assertCriticalHeader = (header: Record<string, unknown>) => {
+    if (!("crit" in header)) {
+        return
+    }
+
+    const crit = header.crit
+    if (!Array.isArray(crit) || crit.some((item) => typeof item !== "string")) {
+        throw new MalformedTokenError()
+    }
+    if (crit.length > 0) {
+        throw new JsonWebTokenError("critical extension is not supported")
+    }
 }
 
 /**
@@ -68,15 +107,16 @@ const assertTimestamp = (payload: Record<string, unknown>, claim: "exp" | "nbf")
  */
 export const assertClaims = (payload: Record<string, unknown>, claims: IRequiredClaims = {}) => {
     const { requiredIssuer, requiredAudiences, requiredScopes } = claims
+    const tolerance = normalizeClockTolerance(claims.clockTolerance)
     const now = Math.floor(Date.now() / 1000)
 
     const exp = assertTimestamp(payload, "exp")
-    if (exp !== undefined && exp <= now) {
+    if (exp !== undefined && exp <= now - tolerance) {
         throw new TokenExpiredError(TOKEN_EXPIRED, new Date(exp * 1000))
     }
 
     const nbf = assertTimestamp(payload, "nbf")
-    if (nbf !== undefined && nbf > now) {
+    if (nbf !== undefined && nbf > now + tolerance) {
         throw new JsonWebTokenError('"nbf" claim timestamp check failed')
     }
 

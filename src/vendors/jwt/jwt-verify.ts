@@ -1,11 +1,23 @@
 import { errors, type JWTVerifyResult, jwtVerify } from "jose"
 import * as c from "../../constants"
 import * as enums from "../../enums"
-import { MalformedTokenError, TokenExpiredError, throwJwtError } from "../../errors"
+import {
+    JsonWebTokenError,
+    MalformedTokenError,
+    TokenExpiredError,
+    throwJwtError,
+} from "../../errors"
 import type { ICheckJwtFields, ICreateSignedJwtOptions, IcheckTokenValidnessCredentials } from ".."
 import { type ITokenExtractedWithPubKey, verifyTokenWithPublicKey } from "../jwks"
 import { atob } from "../ponyfills/ponyfills"
-import { assertRequiredScopes, hasRequiredScopes } from "./claims"
+import {
+    assertClaims,
+    assertCriticalHeader,
+    hasRequiredScopes,
+    isEmptyCrit,
+    normalizeClockTolerance,
+} from "./claims"
+import { verifyHsEmptyCrit } from "./empty-crit"
 import type { IDecodedJwt } from "./interfaces"
 import { signJwtWithPrivateKey } from "./jwt-sign"
 import { base64UrlToBase64 } from "./utils"
@@ -33,13 +45,19 @@ export const checkTokenValidness = async (
         jwksUri,
         adhoc,
         requiredScopes,
+        requiredIssuer,
+        requiredAudiences,
+        clockTolerance: rawClockTolerance,
         publicKey,
         jwksCache,
     }: IcheckTokenValidnessCredentials,
 ): Promise<boolean | ITokenExtractedWithPubKey> => {
+    const clockTolerance = normalizeClockTolerance(rawClockTolerance)
     const algorithm = getAlgorithmJwt(token)
+    assertCriticalHeader(parseJwt(token, enums.JwtParts.HEADER))
     const missingCredentials = []
     let extractedPayload: ITokenExtractedWithPubKey | any = null
+    const claimChecks = { requiredIssuer, requiredAudiences, requiredScopes, clockTolerance }
 
     const algEnums = enums.JwtAlgorithmsEnum
 
@@ -52,9 +70,16 @@ export const checkTokenValidness = async (
             }
 
             if (missingCredentials.length === 0 && secret) {
-                const payload = await verifyHSTokenWithSecretString(token, secret)
+                const payload = await verifyHSTokenWithSecretString(
+                    token,
+                    secret,
+                    algEnums.HS256,
+                    undefined,
+                    undefined,
+                    clockTolerance,
+                )
                 if (payload) {
-                    assertRequiredScopes(payload, requiredScopes)
+                    assertClaims(payload as Record<string, unknown>, claimChecks)
                 }
                 extractedPayload = !!payload
                 break
@@ -79,17 +104,6 @@ export const checkTokenValidness = async (
         case algEnums.ML_DSA_44:
         case algEnums.ML_DSA_65:
         case algEnums.ML_DSA_87:
-        case algEnums.RSA1_5:
-        case algEnums.A128KW:
-        case algEnums.A192KW:
-        case algEnums.A256KW:
-        case algEnums.DIR:
-        case algEnums.A128GCMKW:
-        case algEnums.A192GCMKW:
-        case algEnums.A256GCMKW:
-        case algEnums.PBES2_HS256_A128KW:
-        case algEnums.PBES2_HS384_A192KW:
-        case algEnums.PBES2_HS512_A256KW:
             if (!adhoc && !jwksUri) {
                 missingCredentials.push("jwksUri")
             }
@@ -102,6 +116,9 @@ export const checkTokenValidness = async (
                         jwksUri: adhoc ? undefined : jwksUri,
                         adhoc,
                         requiredScopes,
+                        requiredIssuer,
+                        requiredAudiences,
+                        clockTolerance,
                         jwksCache,
                     },
                 )
@@ -123,18 +140,27 @@ export const verifyHSTokenWithSecretString = async (
     token: string,
     secret: string,
     _: enums.JwtAlgorithmsEnum = enums.JwtAlgorithmsEnum.HS256,
-    issuer?: any,
-    audience?: any,
+    _issuer?: unknown,
+    _audience?: unknown,
+    clockTolerance = 0,
 ) => {
+    const header = parseJwt(token, enums.JwtParts.HEADER)
+    assertCriticalHeader(header)
+    const tolerance = normalizeClockTolerance(clockTolerance)
+    if (isEmptyCrit(header)) {
+        return verifyHsEmptyCrit(token, secret, tolerance)
+    }
     let decoded: JWTVerifyResult
     try {
         decoded = await jwtVerify(token, new TextEncoder().encode(secret), {
-            issuer,
-            audience,
+            clockTolerance: tolerance,
         })
     } catch (e) {
         if (e instanceof errors.JWTExpired) {
             throw new TokenExpiredError("Token has expired", new Date(Number(e.payload.exp) * 1000))
+        }
+        if (e instanceof errors.JWTClaimValidationFailed && e.claim === "nbf") {
+            throw new JsonWebTokenError('"nbf" claim timestamp check failed')
         }
         return null
     }

@@ -146,9 +146,11 @@ it("uses JwtKeyTypes.JWT as default type when protectedHeaders has no type field
         payload: { sub: "test" },
         alg: Algs.EdDSA,
         privateKey: keyPair.privateKey,
-        protectedHeaders: { alg: Algs.EdDSA },
+        protectedHeaders: { alg: Algs.EdDSA, type: "jwt" },
     })
-    expect(token).toBeTruthy()
+    const header = JSON.parse(Buffer.from(token.split(".")[0], "base64url").toString())
+    expect(header.typ).toBe("JWT")
+    expect(header.type).toBeUndefined()
 })
 
 it("matchesHeader returns false when EdDSA token is verified with a non-Ed448 crv key", async () => {

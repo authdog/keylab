@@ -7,9 +7,10 @@ export interface IcheckTokenValidnessCredentials {
     // HS256 | HS384 | HS512
     secret?: string
     // RS256 | RS384 | RS512 | PS256 | PS384 | PS512 | ES256 | ES384 | ES512 | EdDSA | ES256K
+    /** @deprecated Has no effect. Pass `jwksUri` for a remote set or `adhoc` for an in-memory key. */
     domainUri?: string
     jwksUri?: string
-    // used when servers verifying tokens have access to jwks set
+    /** @deprecated Has no effect. Pass in-memory keys as `adhoc`. */
     jwksLocalSet?: {
         kty?: string
         use?: string
@@ -34,6 +35,12 @@ export interface IcheckTokenValidnessCredentials {
     adhoc?: [IJwkRecordVisible]
     // scopes
     requiredScopes?: string[]
+    /** Issuer the payload `iss` must equal. */
+    requiredIssuer?: string
+    /** Accept the token when its audience shares at least one of these values. */
+    requiredAudiences?: string[]
+    /** Whole seconds of clock skew allowed for `exp` and `nbf`. Default 0. */
+    clockTolerance?: number
     /** Cache used for `jwksUri` lookups (default: the shared default cache) */
     jwksCache?: JwksCache
     // public

@@ -29,7 +29,7 @@ export enum JwtAlgorithmsEnum {
     RSA_OAEP_256 = "RSA-OAEP-256",
     RSA_OAEP_384 = "RSA-OAEP-384",
     RSA_OAEP_512 = "RSA-OAEP-512",
-    // RSA1_5
+    /** @deprecated New encryption with RSA1_5 is refused. Existing ciphertext still decrypts. */
     RSA1_5 = "RSA1_5",
     // ECDH key agreement algorithms
     ECDH_ES = "ECDH-ES",

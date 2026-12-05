@@ -1,6 +1,8 @@
+import { generateKeyPairSync, publicEncrypt, constants as rsaConstants } from "node:crypto"
 import { exportJWK, exportPKCS8, exportSPKI, generateKeyPair } from "jose"
 import { expect, it } from "vitest"
 import { JweContentEncryption as Enc } from "../../enums"
+import { AlgorithmMismatchError, MalformedTokenError } from "../../errors"
 import { decryptJwe, encryptJwe } from "./jwe"
 
 it("round-trips JWE with RSA-OAEP + A256GCM using PEM keys", async () => {
@@ -212,4 +214,126 @@ it("decrypts with RSA-OAEP when expectedAlg is omitted", async () => {
     const result = await decryptJwe(jwe, { key: await exportPKCS8(privateKey) })
 
     expect(result.plaintext).toBe("default alg")
+})
+
+it("rejects a content-encryption expectation that does not match the header", async () => {
+    const key = crypto.getRandomValues(new Uint8Array(32))
+    const compact = await encryptJwe("pinned", { alg: "dir", enc: "A256GCM", key })
+
+    await expect(decryptJwe(compact, { key, expectedEnc: "A128GCM" })).rejects.toBeInstanceOf(
+        AlgorithmMismatchError,
+    )
+    await expect(decryptJwe(compact, { key, expectedEnc: "A256GCM" })).resolves.toMatchObject({
+        plaintext: "pinned",
+    })
+})
+
+it("rejects a key-management expectation that does not match the header", async () => {
+    const { publicKey, privateKey } = await generateKeyPair("RSA-OAEP", {
+        extractable: true,
+        modulusLength: 2048,
+    })
+    const compact = await encryptJwe("pinned-alg", {
+        alg: "RSA-OAEP",
+        enc: "A256GCM",
+        key: await exportJWK(publicKey),
+    })
+
+    await expect(
+        decryptJwe(compact, { key: await exportJWK(privateKey), expectedAlg: "RSA-OAEP-256" }),
+    ).rejects.toBeInstanceOf(AlgorithmMismatchError)
+})
+
+it("refuses new RSA1_5 encryption and still decrypts an existing ciphertext", async () => {
+    await expect(
+        encryptJwe("new", { alg: "RSA1_5", enc: "A256GCM", key: { kty: "RSA" } }),
+    ).rejects.toThrow("invalid algorithm")
+
+    const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 })
+    const privateJwk = privateKey.export({ format: "jwk" })
+    const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString()
+    const cek = crypto.getRandomValues(new Uint8Array(32))
+    const encryptedKey = publicEncrypt(
+        { key: publicKey, padding: rsaConstants.RSA_PKCS1_PADDING },
+        cek,
+    )
+    const iv = crypto.getRandomValues(new Uint8Array(12))
+    const header = Buffer.from(JSON.stringify({ alg: "RSA1_5", enc: "A256GCM" })).toString(
+        "base64url",
+    )
+    const aes = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"])
+    const sealed = new Uint8Array(
+        await crypto.subtle.encrypt(
+            {
+                name: "AES-GCM",
+                iv,
+                additionalData: new TextEncoder().encode(header),
+                tagLength: 128,
+            },
+            aes,
+            new TextEncoder().encode("legacy"),
+        ),
+    )
+    const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url")
+    const compact = [
+        header,
+        b64(encryptedKey),
+        b64(iv),
+        b64(sealed.slice(0, -16)),
+        b64(sealed.slice(-16)),
+    ].join(".")
+
+    await expect(
+        decryptJwe(compact, { key: privateJwk, expectedAlg: "RSA1_5" }),
+    ).resolves.toMatchObject({ plaintext: "legacy" })
+    await expect(decryptJwe(compact, { key: privateJwk })).resolves.toMatchObject({
+        plaintext: "legacy",
+    })
+    await expect(decryptJwe(compact, { key: pem, expectedAlg: "RSA1_5" })).resolves.toMatchObject({
+        plaintext: "legacy",
+    })
+    await expect(
+        decryptJwe(compact, { key: new Uint8Array(32), expectedAlg: "RSA1_5" }),
+    ).rejects.toThrow("Unsupported key format for JWE")
+
+    const otherEnc = Buffer.from(JSON.stringify({ alg: "RSA1_5", enc: "A128CBC-HS256" })).toString(
+        "base64url",
+    )
+    const missingEnc = Buffer.from(JSON.stringify({ alg: "RSA1_5" })).toString("base64url")
+    await expect(
+        decryptJwe(`${missingEnc}.aa.bb.cc.dd`, { key: privateJwk, expectedAlg: "RSA1_5" }),
+    ).rejects.toThrow("invalid algorithm")
+    await expect(
+        decryptJwe(`${otherEnc}.aa.bb.cc.dd`, { key: privateJwk, expectedAlg: "RSA1_5" }),
+    ).rejects.toThrow("invalid algorithm")
+    await expect(
+        decryptJwe(`${header}.aa`, { key: privateJwk, expectedAlg: "RSA1_5" }),
+    ).rejects.toThrow("decryption failed")
+    await expect(
+        decryptJwe(`${header}.aa..cc.dd`, { key: privateJwk, expectedAlg: "RSA1_5" }),
+    ).rejects.toThrow("decryption failed")
+
+    const compactParts = compact.split(".")
+    const tag = Buffer.from(compactParts[4], "base64url")
+    tag[0] ^= 0xff
+    compactParts[4] = tag.toString("base64url")
+    const tampered = compactParts.join(".")
+    await expect(decryptJwe(tampered, { key: privateJwk, expectedAlg: "RSA1_5" })).rejects.toThrow(
+        "decryption failed",
+    )
+    await expect(decryptJwe("nope", { key: privateJwk })).rejects.toThrow()
+})
+
+it("rejects a protected header that cannot be read when an expectation is set", async () => {
+    const key = crypto.getRandomValues(new Uint8Array(32))
+    await expect(decryptJwe("", { key, expectedEnc: "A256GCM" })).rejects.toBeInstanceOf(
+        MalformedTokenError,
+    )
+    await expect(
+        decryptJwe("not-base64.a.b.c.d", { key, expectedAlg: "dir" }),
+    ).rejects.toBeInstanceOf(MalformedTokenError)
+    const encodedNull = Buffer.from("null").toString("base64url")
+    await expect(
+        decryptJwe(`${encodedNull}.a.b.c.d`, { key, expectedEnc: "A256GCM" }),
+    ).rejects.toBeInstanceOf(MalformedTokenError)
 })

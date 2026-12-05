@@ -2,7 +2,7 @@ import { jwtVerify, SignJWT } from "jose"
 import { afterEach, beforeEach, describe, expect, it, test, vi } from "vitest"
 import createFetchMock from "vitest-fetch-mock"
 import * as c from "../../constants"
-import { JwtAlgorithmsEnum as Algs, JwtKeyTypes as Kty } from "../../enums"
+import { JwtAlgorithmsEnum as Algs } from "../../enums"
 import type { IJwkPrivateKey } from "../jwt/interfaces"
 import { getKeyPair, signJwtWithPrivateKey } from "../jwt/jwt-sign"
 import { checkTokenValidness } from "../jwt/jwt-verify"
@@ -82,11 +82,11 @@ it("verifies token with public key - es256k", async () => {
     )
     expect(verifiedEs256k?.payload).toEqual({
         urn: "urn:test:test",
-        kid: keyPairES256k?.kid,
     })
     expect(verifiedEs256k?.protectedHeader).toEqual({
         alg: "ES256K",
-        type: Kty.JWT,
+        typ: "JWT",
+        kid: keyPairES256k?.kid,
     })
 })
 
@@ -114,11 +114,11 @@ it("verifies token with public key - rs256", async () => {
     const verifiedRs256 = await verifyTokenWithPublicKey(signedPayloadRs256, keyPairRS256.publicKey)
     expect(verifiedRs256?.payload).toEqual({
         urn: "urn:test:test",
-        kid: keyPairRS256?.kid,
     })
     expect(verifiedRs256?.protectedHeader).toEqual({
         alg: Algs.RS256,
-        type: Kty.JWT,
+        typ: "JWT",
+        kid: keyPairRS256?.kid,
     })
 })
 
@@ -168,11 +168,11 @@ it("verifies token with public key - rs384", async () => {
     const verifiedRs384 = await verifyTokenWithPublicKey(signedPayloadRs384, keyPairRS384.publicKey)
     expect(verifiedRs384?.payload).toEqual({
         urn: "urn:test:test",
-        kid: keyPairRS384?.kid,
     })
     expect(verifiedRs384?.protectedHeader).toEqual({
         alg: Algs?.RS384,
-        type: Kty.JWT,
+        typ: "JWT",
+        kid: keyPairRS384?.kid,
     })
 })
 
@@ -200,11 +200,11 @@ it("verifies token with public key - rs512", async () => {
     const verifiedRs512 = await verifyTokenWithPublicKey(signedPayloadRs512, keyPairRS512.publicKey)
     expect(verifiedRs512?.payload).toEqual({
         urn: "urn:test:test",
-        kid: keyPairRS512?.kid,
     })
     expect(verifiedRs512?.protectedHeader).toEqual({
         alg: Algs?.RS512,
-        type: Kty.JWT,
+        typ: "JWT",
+        kid: keyPairRS512?.kid,
     })
 })
 
@@ -232,11 +232,11 @@ it("verifies token with public key - ps256", async () => {
     const verifiedPs256 = await verifyTokenWithPublicKey(signedPayloadPs256, keyPairPS256.publicKey)
     expect(verifiedPs256?.payload).toEqual({
         urn: "urn:test:test",
-        kid: keyPairPS256?.kid,
     })
     expect(verifiedPs256?.protectedHeader).toEqual({
         alg: Algs?.PS256,
-        type: Kty.JWT,
+        typ: "JWT",
+        kid: keyPairPS256?.kid,
     })
 })
 
@@ -264,11 +264,11 @@ it("verifies token with public key - ps384", async () => {
     const verifiedPs384 = await verifyTokenWithPublicKey(signedPayloadPs384, keyPairPS384.publicKey)
     expect(verifiedPs384?.payload).toEqual({
         urn: "urn:test:test",
-        kid: keyPairPS384?.kid,
     })
     expect(verifiedPs384?.protectedHeader).toEqual({
         alg: Algs?.PS384,
-        type: Kty.JWT,
+        typ: "JWT",
+        kid: keyPairPS384?.kid,
     })
 })
 
@@ -296,11 +296,11 @@ it("verifies token with public key - ps512", async () => {
     const verifiedPs512 = await verifyTokenWithPublicKey(signedPayloadPs512, keyPairPS512.publicKey)
     expect(verifiedPs512?.payload).toEqual({
         urn: "urn:test:test",
-        kid: keyPairPS512?.kid,
     })
     expect(verifiedPs512?.protectedHeader).toEqual({
         alg: Algs?.PS512,
-        type: Kty.JWT,
+        typ: "JWT",
+        kid: keyPairPS512?.kid,
     })
 })
 
@@ -328,11 +328,11 @@ it("verifies token with public key - ES256", async () => {
     const verifiedEs256 = await verifyTokenWithPublicKey(signedPayloadEs256, keyPairES256.publicKey)
     expect(verifiedEs256?.payload).toEqual({
         urn: "urn:test:test",
-        kid: keyPairES256?.kid,
     })
     expect(verifiedEs256?.protectedHeader).toEqual({
         alg: Algs?.ES256,
-        type: Kty.JWT,
+        typ: "JWT",
+        kid: keyPairES256?.kid,
     })
 })
 
@@ -359,11 +359,11 @@ it("verifies token with public key - ES384", async () => {
     const verifiedEs384 = await verifyTokenWithPublicKey(signedPayloadEs384, keyPairES384.publicKey)
     expect(verifiedEs384?.payload).toEqual({
         urn: "urn:test:test",
-        kid: keyPairES384?.kid,
     })
     expect(verifiedEs384?.protectedHeader).toEqual({
         alg: Algs?.ES384,
-        type: Kty.JWT,
+        typ: "JWT",
+        kid: keyPairES384?.kid,
     })
 })
 
@@ -489,11 +489,11 @@ it("verifies token with public key - ES512", async () => {
     const verifiedEs512 = await verifyTokenWithPublicKey(signedPayloadEs512, keyPairES512.publicKey)
     expect(verifiedEs512?.payload).toEqual({
         urn: "urn:test:test",
-        kid: keyPairES512?.kid,
     })
     expect(verifiedEs512?.protectedHeader).toEqual({
         alg: Algs?.ES512,
-        type: Kty.JWT,
+        typ: "JWT",
+        kid: keyPairES512?.kid,
     })
 })
 
@@ -522,12 +522,11 @@ it("verifies token with public key - EdDSA", async () => {
 
     expect(verifiedEdDSA?.payload).toEqual({
         urn: "urn:test:test",
-        kid: keyPairEDDSA?.kid,
     })
-
     expect(verifiedEdDSA?.protectedHeader).toEqual({
         alg: Algs?.EdDSA,
-        type: Kty.JWT,
+        typ: "JWT",
+        kid: keyPairEDDSA?.kid,
     })
 })
 
@@ -651,10 +650,9 @@ it("verifies correctly token with public uri", async () => {
         },
     )
 
-    expect(verified.protectedHeader).toEqual({ alg: "ES512", type: "jwt" })
+    expect(verified.protectedHeader).toEqual({ alg: "ES512", typ: "JWT", kid: keyPairES512?.kid })
     expect(verified.payload).toEqual({
         urn: "urn:test:test",
-        kid: keyPairES512?.kid,
     })
 
     fetchMock.disableMocks()

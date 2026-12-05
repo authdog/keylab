@@ -41,6 +41,7 @@ export {
     type IRSAKeyStore,
     type ITokenExtractedWithPubKey,
     type IVerifyRSATokenCredentials,
+    makePublicKey,
 } from "./vendors/jwks/jwks"
 export {
     type IJwksCacheEntry,

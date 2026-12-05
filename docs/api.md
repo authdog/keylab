@@ -20,6 +20,10 @@ Typical inputs:
 
 Sign a payload with a PEM string, JWK private key, or secret depending on the algorithm.
 
+The fourth argument `{ kid }` writes that key id to the protected header and does not copy it into the payload. The fifth argument `{ keyId }` sets the same header field. When both are set to different values, signing fails. A `kid` the caller already placed on the payload stays there.
+
+Newly signed tokens include protected-header `typ` of `JWT`. Verification does not require that field. Tokens that already verify, including tokens with no type header and tokens that carry the older `type` field, still verify.
+
 Useful for:
 
 - HS-based shared-secret tokens
@@ -61,26 +65,28 @@ High-level verification helper that supports:
 - remote JWKS endpoints, cached through `JwksCache`
 - scope checks with `requiredScopes`
 
-Every algorithm goes through the same checks after its signature verifies: `exp`, `nbf`, and `requiredScopes`. A token whose `scp` claim (an array, or a space- or comma-separated string) or OAuth `scope` claim lacks a required scope raises `InsufficientScopeError`. A token with no scope claim at all fails the check too.
+Every algorithm goes through the same checks after its signature verifies: `exp`, `nbf`, `requiredIssuer`, `requiredAudiences`, and `requiredScopes`. A token whose `scp` claim (an array, or a space- or comma-separated string) or OAuth `scope` claim lacks a required scope raises `InsufficientScopeError`. A token with no scope claim at all fails the check too.
+
+`requiredIssuer` must equal the payload `iss`. `requiredAudiences` accepts the token when its `aud` (a string or an array) shares at least one listed value. Omit either option to skip that check. Issuer, audience, and scope checks belong on this function and on `verifyTokenWithPublicKey`, which also check the signature.
+
+`clockTolerance` is a whole number of seconds (default `0`) added around `exp` and `nbf`. A negative or fractional value fails before verification. With the default, an expiry at or before the current second fails, and a not-before after the current second fails on every algorithm, including shared-secret tokens.
+
+A protected header that lists a critical extension is rejected. The library implements none. An empty list is not a rejection. A value that is not a list of strings is a malformed token.
+
+Key-management names (`RSA1_5`, `dir`, `A128KW`, `A192KW`, `A256KW`, `A128GCMKW`, `A192GCMKW`, `A256GCMKW`, `PBES2-HS256+A128KW`, `PBES2-HS384+A192KW`, `PBES2-HS512+A256KW`) and content-encryption names are not signature algorithms. Verifying a token that uses one fails with the invalid-algorithm error.
 
 ```ts
 await checkTokenValidness(token, {
   jwksUri: "https://issuer.example/.well-known/jwks.json",
+  requiredIssuer: "https://issuer.example",
+  requiredAudiences: ["web-app"],
   requiredScopes: ["orders:read"],
 })
 ```
 
-Shared-secret tokens resolve `true` when valid and `false` for a wrong secret. An expired token or missing scopes raise an error, as on every other path.
+Shared-secret tokens resolve `true` when valid and `false` for a wrong secret. An expired token, a not-yet-valid token, a wrong issuer or audience, or missing scopes raise an error, as on every other path.
 
-`verifySsl` is deprecated and has no effect: `fetch` cannot turn off TLS verification portably.
-
-### `verifyHSTokenWithSecretString()`
-
-Validate symmetric JWTs directly from a secret string.
-
-### `checkJwtFields()`
-
-Validate issuer, audience, and scopes from a JWT payload.
+`verifySsl`, `domainUri`, and `jwksLocalSet` are deprecated and have no effect. `fetch` cannot turn off TLS verification portably. Pass `jwksUri` for a remote key set and `adhoc` for an in-memory key.
 
 ## Parsing helpers
 
@@ -100,7 +106,7 @@ Convert a PEM public key into a JWK representation.
 
 ### `makePublicKey()`
 
-Strip private fields from a JWK, returning only public-safe fields.
+Strip private fields from a JWK (`d`, `p`, `q`, `dp`, `dq`, `qi`, `priv`, and the symmetric secret `k`). RSA results keep `n` and `e`. Elliptic-curve results keep `crv`, `x`, and `y`. Octet key pairs keep `crv` and `x`. Post-quantum results keep `pub`. The result can verify or encrypt for those key types. A symmetric secret is not returned.
 
 ## Token expiration utilities
 
@@ -211,12 +217,15 @@ import { decryptJwe } from "keylab"
 const { plaintext, protectedHeader } = await decryptJwe(jwe, {
   key: privateKeyJwk,
   expectedAlg: "RSA-OAEP",
+  expectedEnc: "A256GCM",
 })
 ```
 
+When `expectedAlg` or `expectedEnc` is set, it must match the protected header or decryption fails with `AlgorithmMismatchError` and no plaintext is returned. Omitting either option adds no new requirement.
+
 Supported algorithm families:
 
-- **RSA**: RSA-OAEP, RSA-OAEP-256, RSA1_5
+- **RSA**: RSA-OAEP, RSA-OAEP-256. `RSA1_5` is deprecated for new encryption: `encryptJwe` refuses it. AES-GCM ciphertext that was already produced with `RSA1_5` still decrypts on runtimes that can load `node:crypto` (Node and Bun).
 - **ECDH**: ECDH-ES, ECDH-ES+A128KW, ECDH-ES+A192KW, ECDH-ES+A256KW
 - **Symmetric**: dir, A128KW, A192KW, A256KW, A128GCMKW, A192GCMKW, A256GCMKW
 - **Password**: PBES2-HS256+A128KW, PBES2-HS384+A192KW, PBES2-HS512+A256KW
@@ -232,7 +241,7 @@ These names are exported as `JweContentEncryption`. `enc` still accepts any stri
 
 ### `createJwtMiddleware(options)`
 
-Express-compatible `(req, res, next)` middleware. Sets `req.auth` on success. Without `onError`, it responds 403 when `requiredScopes` are missing and 401 for any other failure.
+Express-compatible `(req, res, next)` middleware. Sets `req.auth` on success. It forwards `requiredIssuer`, `requiredAudiences`, `requiredScopes`, and `clockTolerance`. Without `onError`, it responds 403 when `requiredScopes` are missing and 401 for any other failure, including issuer and audience.
 
 ```ts
 import { createJwtMiddleware } from "keylab"
@@ -248,7 +257,7 @@ app.get("/protected", (req, res) => {
 
 ### `createJwtHandler(options)`
 
-Generic async handler for Workers, Bun, and Deno. Accepts a `Request`-like object with `headers`.
+Generic async handler for Workers, Bun, and Deno. Accepts a `Request`-like object with `headers` and the same verification options as `checkTokenValidness`, including issuer, audience, and `clockTolerance`.
 
 ```ts
 import { createJwtHandler } from "keylab"
@@ -265,7 +274,7 @@ if (result.success) {
 
 ## Error classes
 
-All error classes extend `JsonWebTokenError` (which extends `Error`):
+The classes in this table extend `JsonWebTokenError` (which extends `Error`):
 
 | Class | `code` | Use case |
 |---|---|---|

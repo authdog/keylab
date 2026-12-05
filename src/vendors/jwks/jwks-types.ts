@@ -2,7 +2,8 @@ import type { JwksCache } from "./jwks-cache"
 
 export interface IJwksClient {
     jwksUri?: string // required for RS256
-    domainUri?: string // required when domainUri doesn't match jwksUri's host
+    /** @deprecated Has no effect. Pass `jwksUri` for a remote set or `adhoc` for an in-memory key. */
+    domainUri?: string
     /** @deprecated Has no effect: `fetch` cannot disable TLS verification portably. */
     verifySsl?: boolean
 }
@@ -24,6 +25,8 @@ export interface IVerifyRSATokenCredentials {
     requiredAudiences?: string[]
     requiredIssuer?: string
     requiredScopes?: string[]
+    /** Whole seconds of clock skew allowed for `exp` and `nbf`. Default 0. */
+    clockTolerance?: number
     adhoc?: [IJwkRecordVisible]
     /** Cache used for `jwksUri` lookups (default: the shared default cache) */
     jwksCache?: JwksCache
