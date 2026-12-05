@@ -176,7 +176,10 @@ it("rejects unknown critical extensions before accepting a payload", async () =>
         checkTokenValidness(hmac({ alg: "HS256", crit: [] }, {}), { secret: SECRET }),
     ).resolves.toBe(false)
     const validEmpty = hmac({ alg: "HS256", crit: [] }, { exp: now() + 60 })
-    const broken = `${validEmpty.slice(0, -1)}${validEmpty.endsWith("a") ? "b" : "a"}`
+    const parts = validEmpty.split(".")
+    const sig = Buffer.from(parts[2], "base64url")
+    sig[0] ^= 0xff
+    const broken = `${parts[0]}.${parts[1]}.${sig.toString("base64url")}`
     await expect(checkTokenValidness(broken, { secret: SECRET })).resolves.toBe(false)
 
     const signEmptyCrit = async (
