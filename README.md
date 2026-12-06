@@ -144,12 +144,12 @@ Mean time per call on darwin arm64, Bun 1.2.11, 400 ms window. Lower is faster.
 
 | Operation | keylab | jose | jsonwebtoken | fast-jwt |
 | --- | ---: | ---: | ---: | ---: |
-| HS256 sign | 0.0027 ms | 0.0147 ms | 0.0039 ms | 0.0014 ms |
-| HS256 verify | 0.0057 ms | 0.0142 ms | 0.0057 ms | 0.0016 ms |
-| RS256 sign | 0.347 ms | 0.373 ms | 0.554 ms | 0.359 ms |
-| RS256 verify | 0.0158 ms | 0.0264 ms | 0.0168 ms | 0.0115 ms |
-| ES256 sign | 0.0153 ms | 0.0270 ms | 0.0252 ms | 0.0127 ms |
-| ES256 verify | 0.0340 ms | 0.0439 ms | 0.0315 ms | 0.0282 ms |
+| HS256 sign | 0.0027 ms | 0.0179 ms | 0.0044 ms | 0.0014 ms |
+| HS256 verify | 0.0063 ms | 0.0194 ms | 0.0064 ms | 0.0018 ms |
+| RS256 sign | 0.363 ms | 0.379 ms | 0.579 ms | 0.357 ms |
+| RS256 verify | 0.0162 ms | 0.0247 ms | 0.0173 ms | 0.0107 ms |
+| ES256 sign | 0.0132 ms | 0.0294 ms | 0.0226 ms | 0.0134 ms |
+| ES256 verify | 0.0344 ms | 0.0467 ms | 0.0336 ms | 0.0294 ms |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately. See [SECURITY.md](SECURITY.md).
 

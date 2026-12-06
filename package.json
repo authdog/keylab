@@ -1,6 +1,6 @@
 {
     "name": "keylab",
-    "version": "0.1.43",
+    "version": "0.1.44",
     "packageManager": "bun@1.2.11",
     "type": "module",
     "source": "src/index.ts",
@@ -75,6 +75,6 @@
         "@noble/curves": "^2.0.1",
         "@noble/post-quantum": "^0.7.1",
         "jose": "6.2.3",
-        "nosecrypto": "0.0.2"
+        "nosecrypto": "0.0.3"
     }
 }

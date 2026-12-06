@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.1.44
+
+- Use `nosecrypto` 0.0.3 for standard JWT and compact JWE
+
 ## 0.1.43
 
 - Use `nosecrypto` for standard JWT and JWE on Node.js, Bun, browsers, and Cloudflare Workers
