@@ -73,7 +73,7 @@
     },
     "dependencies": {
         "@noble/curves": "^2.0.1",
-        "@noble/post-quantum": "^0.7.1",
+        "@noble/post-quantum": "^0.8.0",
         "jose": "6.2.3",
         "nosecrypto": "0.0.3"
     }
